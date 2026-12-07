@@ -1,0 +1,8 @@
+{
+  "apiUrl": "https://presensi.nueradigital.my.id/api/v1",
+  "kioskToken": "",
+  "pollSeconds": 5,
+  "heartbeatSeconds": 15,
+  "minDelayMs": 1500,
+  "maxDelayMs": 4000
+}

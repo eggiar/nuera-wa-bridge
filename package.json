@@ -1,0 +1,17 @@
+{
+  "name": "nuera-wa-bridge",
+  "version": "1.0.0",
+  "description": "Bridge WhatsApp mandiri untuk PC kiosk sekolah NUERA Presensi",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.16",
+    "pino": "^9.6.0"
+  }
+}
