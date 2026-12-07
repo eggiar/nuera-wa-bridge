@@ -64,8 +64,12 @@ export class WhatsAppBridge {
         this.state = 'qr';
         this.qr = qr;
         this.phone = null;
-        console.log('[WA] Kode QR baru siap dipindai di Portal Admin.');
-        await this.api.heartbeat(this.getStatusPayload());
+        const res = await this.api.heartbeat(this.getStatusPayload());
+        if (res !== null) {
+          console.log('[WA] Kode QR baru siap dipindai di Portal Admin.');
+        } else {
+          console.log('[WA] Kode QR siap, tetapi belum bisa dikirim ke server. Perbaiki koneksi ke server agar QR muncul di Portal Admin.');
+        }
       }
 
       if (connection === 'open') {

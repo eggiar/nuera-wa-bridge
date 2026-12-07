@@ -14,6 +14,7 @@ Program ini bekerja dengan cara menarik (pull) antrean pesan dari server NUERA s
 
 - PC Kiosk dengan Windows 10/11 (berjalan lancar di PC spesifikasi rendah seperti Celeron / RAM 2-4 GB, tanpa browser Chromium).
 - **Node.js LTS** versi 20 atau lebih baru ([https://nodejs.org](https://nodejs.org)).
+- Backend server tujuan sudah diperbarui (deploy) dan migrasi database sudah dijalankan.
 
 ## Langkah Instalasi
 
@@ -36,7 +37,12 @@ Program ini bekerja dengan cara menarik (pull) antrean pesan dari server NUERA s
      "maxDelayMs": 4000
    }
    ```
-7. Jalankan `start-bridge.bat` (klik dua kali).
+
+## Pengujian Awal (Sekali Saja)
+
+1. Jalankan `start-bridge.bat` (klik dua kali) untuk membuka jendela troubleshooting yang terlihat.
+2. Pastikan muncul pesan `[API] Tersambung ke server ...` sebelum menautkan WhatsApp.
+3. Setelah yakin koneksi ke server berhasil, tutup jendela tersebut (tekan `Ctrl+C` lalu tutup) agar Anda bisa beralih ke mode latar belakang.
 
 ## Menautkan Nomor WhatsApp
 
@@ -45,8 +51,19 @@ Program ini bekerja dengan cara menarik (pull) antrean pesan dari server NUERA s
 3. Kode QR akan muncul otomatis di panel status NUERA WA Bridge.
 4. Buka WhatsApp di HP sekolah > **Perangkat tertaut** > **Tautkan perangkat** > pindai kode QR tersebut.
 
-## Menjalankan Otomatis Saat Windows Menyala
+## Penggunaan Harian (Latar Belakang & Autostart Windows)
 
-1. Klik kanan file `start-bridge.bat` lalu pilih **Create shortcut**.
-2. Tekan `Win + R`, ketik `shell:startup`, lalu tekan Enter.
-3. Pindahkan shortcut `start-bridge.bat` ke folder Startup tersebut.
+- **Pasang Autostart & Jalankan Tersembunyi**: Klik dua kali `install-autostart.bat`. Bridge akan langsung berjalan di latar belakang tanpa jendela CMD yang mengganggu dan otomatis menyala setiap kali Windows dimulai. Jendela installer boleh langsung ditutup setelah selesai.
+- **Cek Status & Log**: Klik dua kali `status-bridge.bat` untuk melihat apakah bridge sedang berjalan beserta 20 baris terakhir dari `logs/bridge.log`.
+- **Hentikan Bridge**: Klik dua kali `stop-bridge.bat` untuk menghentikan proses bridge yang berjalan di latar belakang.
+- **Hapus Autostart**: Klik dua kali `uninstall-autostart.bat` untuk menghapus shortcut Startup Windows sekaligus menghentikan bridge.
+- **Mode Troubleshooting**: Jika perlu melihat log secara langsung saat debugging, hentikan bridge terlebih dahulu dengan `stop-bridge.bat`, lalu jalankan `start-bridge.bat`.
+
+## Pemecahan Masalah: QR Tidak Muncul di Portal Admin
+
+Jika kode QR tidak muncul di Portal Admin, periksa hal-hal berikut:
+
+1. **Periksa `apiUrl` di `config.json`**: Alamat harus sama persis dengan alamat API backend Laravel yang dipakai oleh Portal Admin (diakhiri `/api/v1`), bukan alamat frontend Next.js. Anda dapat melihat dan menyalin alamat yang benar langsung dari panel **Status NUERA WA Bridge** di Portal Admin.
+2. **Periksa `kioskToken` di `config.json`**: Pastikan token berasal dari perangkat kiosk yang aktif milik sekolah yang sama di menu **Pengaturan > Perangkat Kiosk**.
+3. **Pastikan Backend Sudah Diperbarui**: Bridge membutuhkan endpoint `/kiosk/wa-bridge/*` pada backend Laravel. Pastikan kode backend terbaru sudah di-deploy ke server tujuan dan migrasi database sudah dijalankan.
+4. **Cek Log Bridge**: Jalankan `status-bridge.bat` atau buka `logs/bridge.log` untuk melihat pesan error spesifik dari server (`[API] ...`).

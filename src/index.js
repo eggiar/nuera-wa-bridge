@@ -60,6 +60,10 @@ async function main() {
   let heartbeatBusy = false;
 
   console.log('[Bridge] Memulai NUERA WA Bridge...');
+  const initialRes = await api.heartbeat(bridge.getStatusPayload());
+  if (initialRes !== null) {
+    console.log(`[API] Tersambung ke server ${api.baseUrl}.`);
+  }
   await bridge.start();
 
   const heartbeatInterval = setInterval(async () => {
