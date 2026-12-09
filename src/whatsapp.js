@@ -8,6 +8,9 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 
 const BRIDGE_VERSION = '1.0.0';
+const SENT_MESSAGE_TTL_MS = 30 * 60 * 1000;
+const MAX_STORED_MESSAGES = 500;
+const CONNECT_WARMUP_MS = 3000;
 
 export class WhatsAppBridge {
   constructor(apiClient, authDir) {
@@ -20,6 +23,8 @@ export class WhatsAppBridge {
     this.shuttingDown = false;
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
+    this.readyAt = 0;
+    this.sentMessages = new Map();
     this.logger = pino({ level: 'silent' });
   }
 
@@ -50,6 +55,7 @@ export class WhatsAppBridge {
       browser: ['NUERA Bridge', 'Desktop', BRIDGE_VERSION],
       printQRInTerminal: false,
       markOnlineOnConnect: false,
+      getMessage: async (key) => this.getStoredMessage(key),
     });
 
     this.sock = sock;
@@ -76,6 +82,7 @@ export class WhatsAppBridge {
         this.state = 'connected';
         this.qr = null;
         this.reconnectAttempts = 0;
+        this.readyAt = Date.now() + CONNECT_WARMUP_MS;
         this.phone = this.extractPhone(sock.user?.id);
         console.log(`[WA] Tersambung sebagai ${this.phone || 'nomor sekolah'}.`);
         await this.api.heartbeat(this.getStatusPayload());
@@ -124,8 +131,48 @@ export class WhatsAppBridge {
       throw new Error('WhatsApp belum tersambung.');
     }
 
+    const waitMs = this.readyAt - Date.now();
+    if (waitMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      if (!this.isConnected()) {
+        throw new Error('WhatsApp terputus sebelum pesan sempat dikirim.');
+      }
+    }
+
     const jid = target.endsWith('@g.us') ? target : `${target}@s.whatsapp.net`;
-    await this.sock.sendMessage(jid, { text: message });
+    const sent = await this.sock.sendMessage(jid, { text: message });
+    if (sent?.key?.id) {
+      this.rememberSentMessage(sent.key.id, sent.message || { conversation: message });
+    }
+  }
+
+  rememberSentMessage(id, protoMessage) {
+    this.pruneSentMessages();
+    this.sentMessages.set(id, {
+      message: protoMessage,
+      createdAt: Date.now(),
+    });
+  }
+
+  getStoredMessage(key) {
+    const id = key?.id;
+    if (!id) return undefined;
+    this.pruneSentMessages();
+    return this.sentMessages.get(id)?.message;
+  }
+
+  pruneSentMessages() {
+    const cutoff = Date.now() - SENT_MESSAGE_TTL_MS;
+    for (const [id, entry] of this.sentMessages.entries()) {
+      if (entry.createdAt < cutoff) {
+        this.sentMessages.delete(id);
+      }
+    }
+    while (this.sentMessages.size > MAX_STORED_MESSAGES) {
+      const oldestKey = this.sentMessages.keys().next().value;
+      if (!oldestKey) break;
+      this.sentMessages.delete(oldestKey);
+    }
   }
 
   async logoutAndReset() {
@@ -145,6 +192,7 @@ export class WhatsAppBridge {
     }
 
     this.clearAuth();
+    this.sentMessages.clear();
     await this.api.heartbeat(this.getStatusPayload());
     this.reconnectAttempts = 0;
     this.scheduleReconnect(1000);
@@ -158,6 +206,7 @@ export class WhatsAppBridge {
     this.sock = null;
     this.state = 'disconnected';
     this.qr = null;
+    this.sentMessages.clear();
 
     if (activeSock) {
       try {
