@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${1:-git@github.com:eggiar/NUERA-PRESENSI-SAAS.git}"
-BRANCH="${2:-wa-bridge-prod}"
-INSTALL_ROOT="/opt/nuera-wa-bridge-repo"
-BRIDGE_DIR="$INSTALL_ROOT/wa-bridge"
+REPO_URL="${1:-https://github.com/eggiar/nuera-wa-bridge.git}"
+BRANCH="${2:-main}"
+BRIDGE_DIR="/opt/nuera-wa-bridge"
 export PATH="/usr/local/bin:$PATH"
 
 if ! command -v node >/dev/null 2>&1; then
@@ -19,13 +18,11 @@ if ! command -v node >/dev/null 2>&1; then
   curl -fsSL "https://nodejs.org/dist/latest-v22.x/${NODE_FILE}" | tar -xJ -C /usr/local --strip-components=1
 fi
 
-if [ ! -d "$INSTALL_ROOT/.git" ]; then
-  echo "[Setup] Melakukan sparse clone $REPO_URL (branch $BRANCH)..."
-  git clone --filter=blob:none --sparse --depth=1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_ROOT"
-  cd "$INSTALL_ROOT"
-  git sparse-checkout set wa-bridge
+if [ ! -d "$BRIDGE_DIR/.git" ]; then
+  echo "[Setup] Meng-clone $REPO_URL (branch $BRANCH)..."
+  git clone --depth=1 --branch "$BRANCH" "$REPO_URL" "$BRIDGE_DIR"
 else
-  echo "[Setup] Repo sudah ada di $INSTALL_ROOT."
+  echo "[Setup] Repo sudah ada di $BRIDGE_DIR."
 fi
 
 cd "$BRIDGE_DIR"

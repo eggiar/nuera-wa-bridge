@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BRIDGE_DIR="$REPO_DIR/wa-bridge"
-BRANCH="${WA_BRIDGE_BRANCH:-wa-bridge-prod}"
+BRIDGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BRANCH="${WA_BRIDGE_BRANCH:-main}"
 SERVICE_NAME="${WA_BRIDGE_SERVICE:-nuera-wa-bridge}"
 export PATH="/usr/local/bin:$PATH"
 
-cd "$REPO_DIR"
+cd "$BRIDGE_DIR"
 
 git fetch origin "$BRANCH" --depth=1
 LOCAL_SHA="$(git rev-parse HEAD)"
@@ -33,7 +32,6 @@ fi
 
 if [ "$OLD_LOCK_HASH" != "$NEW_LOCK_HASH" ]; then
   echo "[Update] package-lock.json berubah, menjalankan npm install --omit=dev..."
-  cd "$BRIDGE_DIR"
   npm install --omit=dev
   npm cache clean --force
 fi
