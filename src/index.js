@@ -70,9 +70,15 @@ async function main() {
     if (shuttingDown || heartbeatBusy) return;
     heartbeatBusy = true;
     try {
-      const res = await api.heartbeat(bridge.getStatusPayload());
+      const groups = await bridge.syncGroups(false);
+      const res = await api.heartbeat(bridge.getStatusPayload(groups));
       if (res?.logout === true) {
         await bridge.logoutAndReset();
+      } else if (res?.refresh_groups === true && bridge.isConnected()) {
+        const freshGroups = await bridge.syncGroups(true);
+        if (freshGroups) {
+          await api.heartbeat(bridge.getStatusPayload(freshGroups));
+        }
       }
     } finally {
       heartbeatBusy = false;

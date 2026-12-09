@@ -11,6 +11,7 @@ const BRIDGE_VERSION = '1.0.0';
 const SENT_MESSAGE_TTL_MS = 30 * 60 * 1000;
 const MAX_STORED_MESSAGES = 500;
 const CONNECT_WARMUP_MS = 3000;
+const GROUPS_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
 export class WhatsAppBridge {
   constructor(apiClient, authDir) {
@@ -24,17 +25,22 @@ export class WhatsAppBridge {
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
     this.readyAt = 0;
+    this.lastGroupsSyncAt = 0;
     this.sentMessages = new Map();
     this.logger = pino({ level: 'silent' });
   }
 
-  getStatusPayload() {
-    return {
+  getStatusPayload(groups = undefined) {
+    const payload = {
       state: this.state,
       qr: this.state === 'qr' ? this.qr : undefined,
       phone: this.state === 'connected' ? this.phone : undefined,
       version: BRIDGE_VERSION,
     };
+    if (Array.isArray(groups)) {
+      payload.groups = groups;
+    }
+    return payload;
   }
 
   isConnected() {
@@ -83,9 +89,11 @@ export class WhatsAppBridge {
         this.qr = null;
         this.reconnectAttempts = 0;
         this.readyAt = Date.now() + CONNECT_WARMUP_MS;
+        this.lastGroupsSyncAt = 0;
         this.phone = this.extractPhone(sock.user?.id);
         console.log(`[WA] Tersambung sebagai ${this.phone || 'nomor sekolah'}.`);
-        await this.api.heartbeat(this.getStatusPayload());
+        const groups = await this.syncGroups(true);
+        await this.api.heartbeat(this.getStatusPayload(groups));
       }
 
       if (connection === 'close') {
@@ -124,6 +132,31 @@ export class WhatsAppBridge {
         this.scheduleReconnect(10000);
       });
     }, delayMs);
+  }
+
+  async syncGroups(force = false) {
+    if (!this.isConnected()) return undefined;
+    if (!force && Date.now() - this.lastGroupsSyncAt < GROUPS_SYNC_INTERVAL_MS) {
+      return undefined;
+    }
+
+    try {
+      const participating = await this.sock.groupFetchAllParticipating();
+      const groups = Object.values(participating || {})
+        .map((group) => ({
+          id: String(group?.id || '').trim(),
+          subject: String(group?.subject || 'Grup Tanpa Nama').trim().slice(0, 120) || 'Grup Tanpa Nama',
+          size: Array.isArray(group?.participants) ? group.participants.length : 0,
+        }))
+        .filter((group) => group.id.endsWith('@g.us'))
+        .sort((a, b) => a.subject.localeCompare(b.subject));
+
+      this.lastGroupsSyncAt = Date.now();
+      return groups;
+    } catch (err) {
+      console.error('[WA] Gagal mengambil daftar grup:', err?.message || err);
+      return undefined;
+    }
   }
 
   async sendMessage(target, message) {
@@ -193,6 +226,7 @@ export class WhatsAppBridge {
 
     this.clearAuth();
     this.sentMessages.clear();
+    this.lastGroupsSyncAt = 0;
     await this.api.heartbeat(this.getStatusPayload());
     this.reconnectAttempts = 0;
     this.scheduleReconnect(1000);
@@ -207,6 +241,7 @@ export class WhatsAppBridge {
     this.state = 'disconnected';
     this.qr = null;
     this.sentMessages.clear();
+    this.lastGroupsSyncAt = 0;
 
     if (activeSock) {
       try {
