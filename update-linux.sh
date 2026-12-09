@@ -36,7 +36,7 @@ if [ "$OLD_LOCK_HASH" != "$NEW_LOCK_HASH" ]; then
   npm cache clean --force
 fi
 
-if systemctl list-unit-files | grep -q "^${SERVICE_NAME}.service"; then
+if systemctl cat "${SERVICE_NAME}.service" >/dev/null 2>&1; then
   echo "[Update] Me-restart service $SERVICE_NAME..."
   systemctl restart "$SERVICE_NAME"
 fi
